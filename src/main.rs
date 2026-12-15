@@ -88,13 +88,10 @@ async fn main() -> Result<()>{
         })
         .on_response(move |response: &Response<_>, latency: Duration, span: &Span| {
             // Do not log responses marked as IGNORE_LOG = "true"
-            match response.headers().get("X-Ignore-Log") {
-                Some(value) => {
-                    if value == "true"{
-                        return;
-                    }
+            if let Some(value) = response.headers().get("X-Ignore-Log") {
+                if value == "true"{
+                    return;
                 }
-                None => {}
             }
             tracing::info!(parent: span, "response generated: {:?}, latency: {:?}", response, latency);
         });

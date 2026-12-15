@@ -27,8 +27,8 @@ impl ConfigState {
         let version: String = "0.1".to_string();
         
         // Database Connections
-        let database_fqdn: String = format!("{}:{}", &env.database_host, &env.database_port);
-        let connection_url: String = format!("postgresql://{}@{}/{}", &env.database_creds, database_fqdn, &env.database_name);
+        let database_fqdn: String = format!("{}:{}", env.database_host, env.database_port);
+        let connection_url: String = format!("postgresql://{}@{}/{}", env.database_creds, database_fqdn, env.database_name);
 
         println!("Attempting to connect to PgPool @ {database_fqdn}");
         info!("Attempting to connect to PgPool @ {database_fqdn}");
@@ -47,7 +47,7 @@ impl ConfigState {
         let client: Client = Client::new();
 
         cli_divider!();
-        println!("Started {}", format!("{}:{} on port {}", appname.as_str(), version.as_str(), env.port));
+        println!("Started {}:{} on port {}", appname.as_str(), version.as_str(), env.port);
         println!("Secret: {}", env.secret);
 
         Ok(Self {

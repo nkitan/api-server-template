@@ -71,7 +71,7 @@ pub async fn update_user(
 
     // Execute the query, binding the appropriate parameters
     let result = sqlx::query_as::<_, User>(&query)
-        .bind(bindings.get(0).unwrap()) // Bind the first parameter (username)
+        .bind(bindings.first().unwrap()) // Bind the first parameter (username)
         .bind(bindings.get(1).unwrap_or(&"".to_string())) // Bind second parameter (if exists)
         .bind(user_id_in) // Bind user_id
         .fetch_optional(pool)
