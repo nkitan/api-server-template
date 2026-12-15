@@ -14,7 +14,7 @@
 - Automatically Generate and Serve OpenAPI JSON
 - Uses Latest Version of Axum (0.8)
 
-A list of upcoming / in-progress features can be found in the [TODO.md](TODO.md) file
+A list of upcoming / in-progress features can be found in the [docs/TODO.md](docs/TODO.md) file
 
 ## Requirements
 1. PostgreSQL running in standalone / cluster mode with replication
