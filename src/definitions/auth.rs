@@ -11,8 +11,8 @@ pub struct LoginUser {
 pub struct TokenResponse {
     pub access_token: String,
     pub expires_in: u16,
-	pub refresh_expires_in: u16,
-	pub refresh_token: String, 
+    pub refresh_expires_in: u16,
+    pub refresh_token: String,
     pub token_type: String,
     pub id_token: String,
     #[serde(rename = "not-before-policy")]
@@ -21,12 +21,11 @@ pub struct TokenResponse {
     pub scope: String,
 }
 
-
 #[derive(Debug, Clone, serde::Deserialize, serde::Serialize)]
 pub struct LoginResponse {
     pub access_token: String,
     pub token_type: String,
     pub expires_in: u16,
-    pub refresh_token: String, 
-	pub refresh_expires_in: u16,
+    pub refresh_token: String,
+    pub refresh_expires_in: u16,
 }

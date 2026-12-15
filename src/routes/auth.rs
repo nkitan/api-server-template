@@ -1,14 +1,20 @@
 use std::{collections::HashMap, sync::Arc};
 
 use aide::axum::IntoApiResponse;
-use axum::{extract::{Json, State}, http::StatusCode};
+use axum::{
+    extract::{Json, State},
+    http::StatusCode,
+};
 use serde_json::json;
 
-use crate::{config::ConfigState, definitions::auth::{LoginResponse, LoginUser, TokenResponse}};
+use crate::{
+    config::ConfigState,
+    definitions::auth::{LoginResponse, LoginUser, TokenResponse},
+};
 
 pub async fn login_user(
     State(config): State<Arc<ConfigState>>,
-    Json(new_user): Json<LoginUser>
+    Json(new_user): Json<LoginUser>,
 ) -> impl IntoApiResponse {
     let mut params: HashMap<&str, &str> = HashMap::new();
     params.insert("grant_type", "password");
@@ -18,10 +24,15 @@ pub async fn login_user(
     params.insert("username", &new_user.username);
     params.insert("password", &new_user.password);
 
-    let resp = config.client.post(format!("{}{}",config.env.kc_server_addr, config.env.kc_login_path))
-    .form(&params)
-    .send()
-    .await;
+    let resp = config
+        .client
+        .post(format!(
+            "{}{}",
+            config.env.kc_server_addr, config.env.kc_login_path
+        ))
+        .form(&params)
+        .send()
+        .await;
 
     let res = match resp {
         Ok(body) => {
@@ -36,27 +47,24 @@ pub async fn login_user(
                         refresh_expires_in: json_body.refresh_expires_in,
                     };
 
-                    (
-                        StatusCode::OK,
-                        Json(json!(login_response)),
-                    )
-                },
+                    (StatusCode::OK, Json(json!(login_response)))
+                }
                 Err(err) => {
                     eprintln!("Failed to parse TokenResponse: {err}");
                     (
                         StatusCode::INTERNAL_SERVER_ERROR,
                         Json(json!({ "status": "internal server error" })),
                     )
-                },
+                }
             }
-        },
+        }
         Err(err) => {
             eprintln!("Failed to log in: {err}");
             (
                 StatusCode::FORBIDDEN,
                 Json(json!({ "status": "invalid credentials" })),
             )
-        },
+        }
     };
     res
 }

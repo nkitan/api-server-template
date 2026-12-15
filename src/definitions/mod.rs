@@ -1,3 +1,3 @@
-pub mod user;
 pub mod auth;
 pub mod logging;
+pub mod user;

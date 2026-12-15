@@ -1,13 +1,26 @@
-use std::sync::Arc;
-use axum::{extract::{Path, State}, http::StatusCode, Extension, Json};
+use crate::{
+    config::ConfigState,
+    custom::validators::is_valid_email,
+    database::{
+        self,
+        users::{remove_user, update_user},
+    },
+    definitions::user::{NewUser, User},
+    expect_admin,
+};
+use aide::axum::IntoApiResponse;
+use axum::{
+    extract::{Path, State},
+    http::StatusCode,
+    Extension, Json,
+};
 use axum_keycloak_auth::decode::KeycloakToken;
+use database::users::{create_user, find_user};
 use serde_json::json;
 use sqlx::Error;
+use std::sync::Arc;
 use tracing::instrument;
-use crate::{config::ConfigState, custom::validators::is_valid_email, database::{self, users::{remove_user, update_user}}, definitions::user::{NewUser, User}, expect_admin};
 use uuid::Uuid;
-use aide::axum::IntoApiResponse;
-use database::users::{find_user, create_user};
 
 #[instrument(skip(config))]
 #[axum::debug_handler]
@@ -22,7 +35,7 @@ pub async fn get_user(
         Err(err) => {
             // Log the detailed error on the server
             eprintln!("Invalid UUID: {}", err);
-            
+
             // Return error message to the client if UUID is invalid
             return (
                 StatusCode::BAD_REQUEST,
@@ -53,7 +66,7 @@ pub async fn get_user(
 pub async fn post_user(
     Extension(token): Extension<KeycloakToken<String>>,
     State(config): State<Arc<ConfigState>>,
-    Json(new_user): Json<NewUser>
+    Json(new_user): Json<NewUser>,
 ) -> impl IntoApiResponse {
     // Ensure user is admin
     expect_admin!(&token);
@@ -69,7 +82,7 @@ pub async fn post_user(
             );
         }
     };
-    
+
     // Unwrap `username` and validate it
     let username = match &new_user.username {
         Some(name) if !name.trim().is_empty() => name.clone(),
@@ -94,7 +107,6 @@ pub async fn post_user(
         }
         None => None, // No email provided, set to None
     };
-    
 
     // Proceed to create the user
     let user = User {
@@ -116,14 +128,14 @@ pub async fn post_user(
                 StatusCode::CONFLICT,
                 Json(json!({ "error": "User already exists" })),
             )
-        },
+        }
         Err(err) => {
             eprintln!("Internal Server Error: {err}");
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": "Internal server error"})),
             )
-        },
+        }
     };
 
     res
@@ -146,7 +158,7 @@ pub async fn put_user(
         Err(err) => {
             // Log the detailed error on the server
             eprintln!("Invalid UUID: {}", err);
-            
+
             // Return error message to the client if UUID is invalid
             return (
                 StatusCode::BAD_REQUEST,
@@ -169,16 +181,8 @@ pub async fn put_user(
     };
 
     // Perform partial update
-    let res = match update_user(
-        user_id,
-        new_user,
-        &config.pgpool,
-    )
-    .await
-    {
-        Ok(Some(user)) => {
-            (StatusCode::OK, Json(json!(user)))
-        },
+    let res = match update_user(user_id, new_user, &config.pgpool).await {
+        Ok(Some(user)) => (StatusCode::OK, Json(json!(user))),
         Ok(None) => (
             StatusCode::NOT_FOUND,
             Json(json!({ "error": "User not found or no fields to update" })),
@@ -200,7 +204,7 @@ pub async fn put_user(
 pub async fn delete_user(
     Extension(token): Extension<KeycloakToken<String>>,
     user_id_result: Result<Path<Uuid>, axum::extract::rejection::PathRejection>,
-    State(config): State<Arc<ConfigState>>
+    State(config): State<Arc<ConfigState>>,
 ) -> impl IntoApiResponse {
     // Ensure user is admin
     expect_admin!(&token);
@@ -211,7 +215,7 @@ pub async fn delete_user(
         Err(err) => {
             // Log the detailed error on the server
             eprintln!("Invalid UUID: {}", err);
-            
+
             // Return error message to the client if UUID is invalid
             return (
                 StatusCode::BAD_REQUEST,
@@ -223,8 +227,11 @@ pub async fn delete_user(
     let res = match remove_user(user_id, &config.pgpool).await {
         Ok(Some(user)) => {
             println!("User {} deleted successfully", user.user_id);
-            (StatusCode::ACCEPTED, Json(json!({"message": "User deleted successfully"})))
-        },
+            (
+                StatusCode::ACCEPTED,
+                Json(json!({"message": "User deleted successfully"})),
+            )
+        }
         Ok(None) => (
             StatusCode::NOT_FOUND,
             Json(json!({ "error": "User not found" })),
@@ -235,7 +242,7 @@ pub async fn delete_user(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({ "error": "Internal server error"})),
             )
-        },
+        }
     };
 
     res

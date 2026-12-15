@@ -1,9 +1,9 @@
-mod routes;
-mod definitions;
 mod config;
 mod database;
-mod routers;
+mod definitions;
 mod middleware;
+mod routers;
+mod routes;
 
 #[macro_use]
 mod custom;
@@ -15,19 +15,23 @@ use aide::{
 use definitions::logging::get_included_paths;
 use tracing::{info_span, Span};
 
-use std::{sync::Arc, time::Duration};
 use anyhow::{Ok, Result};
-use axum::{extract::MatchedPath, http::{Request, Response}, Extension};
+use axum::{
+    extract::MatchedPath,
+    http::{Request, Response},
+    Extension,
+};
+use std::{sync::Arc, time::Duration};
 
-use routers::{private_router, public_router, metrics_router, open_api_router};
 use config::ConfigState;
+use middleware::ignore_logs::ignore_logs;
+use routers::{metrics_router, open_api_router, private_router, public_router};
+use tower_http::trace::TraceLayer;
 use tracing_appender::rolling;
 use tracing_subscriber::{fmt, layer::SubscriberExt, util::SubscriberInitExt};
-use tower_http::trace::TraceLayer;
-use middleware::ignore_logs::ignore_logs;
 
 #[tokio::main]
-async fn main() -> Result<()>{
+async fn main() -> Result<()> {
     // Start tracing subscriber
     // Configure tracing with log rotation
     let file_appender = rolling::daily("logs", "server.log");
@@ -40,8 +44,7 @@ async fn main() -> Result<()>{
         .with_thread_names(false); // Include thread names in logs
 
     // Pick log level from RUST_LOG or use info
-    let filter_layer = tracing_subscriber::EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| {
+    let filter_layer = tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
         // axum logs rejections from built-in extractors with the `axum::rejection`
         // target, at `TRACE` level. `axum::rejection=trace` enables showing those events
         format!(
@@ -79,11 +82,11 @@ async fn main() -> Result<()>{
             // Skip logging requests to skip_paths
             let skip_paths = get_included_paths();
             let path = request.uri().path();
-            
+
             if skip_paths.contains(&path.to_string()) {
                 return;
             }
-            
+
             tracing::debug!(parent: span, "received request: {:?}", request);
         })
         .on_response(move |response: &Response<_>, latency: Duration, span: &Span| {
@@ -95,10 +98,11 @@ async fn main() -> Result<()>{
             }
             tracing::info!(parent: span, "response generated: {:?}, latency: {:?}", response, latency);
         });
-    
+
     // Load Configuration
     let config = Arc::new(ConfigState::from_env().await?);
-    let app_name_string: String = format!("{}:{}", config.appname.as_str(), config.version.as_str());
+    let app_name_string: String =
+        format!("{}:{}", config.appname.as_str(), config.version.as_str());
     let bind_url = format!("{}:{}", config.env.hostname, config.env.port);
 
     // Describe OpenAPI handler
@@ -109,24 +113,25 @@ async fn main() -> Result<()>{
         },
         ..OpenApi::default()
     };
-    
+
     // Get Metrics Router
     let (metrics_router, prometheus_layer) = metrics_router();
 
     // Build App
     let app = ApiRouter::new()
-    .merge(private_router(config.clone()))
-    .merge(public_router(config.clone()))
-    .merge(metrics_router)
-    .layer(prometheus_layer)
-    .merge(open_api_router(config.clone()))
-    .layer(axum::middleware::from_fn(ignore_logs))
-    .layer(tracer)
-    // Create API Spec from routes defined before this
-    .finish_api(&mut api);
+        .merge(private_router(config.clone()))
+        .merge(public_router(config.clone()))
+        .merge(metrics_router)
+        .layer(prometheus_layer)
+        .merge(open_api_router(config.clone()))
+        .layer(axum::middleware::from_fn(ignore_logs))
+        .layer(tracer)
+        // Create API Spec from routes defined before this
+        .finish_api(&mut api);
 
     // Serialize the OpenAPI document to a JSON string for performance, store it in an atomic type for shared use
-    let api_json = Arc::new(serde_json::to_string(&api).expect("Failed to serialize OpenAPI document"));
+    let api_json =
+        Arc::new(serde_json::to_string(&api).expect("Failed to serialize OpenAPI document"));
 
     // Start webserver on bind_url
     let listener = tokio::net::TcpListener::bind(bind_url).await.unwrap();

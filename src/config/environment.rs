@@ -1,5 +1,5 @@
-use std::borrow::Cow;
 use crate::make_config;
+use std::borrow::Cow;
 
 #[derive(Clone, Debug)]
 pub struct EnvironmentVariables {
@@ -14,8 +14,8 @@ pub struct EnvironmentVariables {
     pub kc_client_id: Cow<'static, str>,
     pub kc_client_secret: Cow<'static, str>,
     pub kc_server_addr: Cow<'static, str>,
+    pub kc_realm: Cow<'static, str>,
     pub kc_login_path: Cow<'static, str>,
-
 }
 
 make_config!(EnvironmentVariables {
@@ -30,5 +30,6 @@ make_config!(EnvironmentVariables {
     kc_client_id: Cow<'static, str>,
     kc_client_secret: Cow<'static, str>,
     kc_server_addr: Cow<'static, str>,
+    kc_realm: Cow<'static, str>,
     kc_login_path: Cow<'static, str>,
 });
