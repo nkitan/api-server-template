@@ -1,4 +1,4 @@
-# TODO.md
+# docs/TODO.md
 
 This is a list of TODOs for API-Server-Template
 
